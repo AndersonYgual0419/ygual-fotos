@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YGUAL FOTOS</title>
+<meta name="claude:search" content="Aplicativo de câmera para equipes de campo. Antes de fotografar a pessoa escolhe cliente, projeto e endereço, e cada foto é arquivada na pasta certa do Dropbox. Um painel mostra as fotos filtradas por data, endereço, cliente e projeto. Visual azul cobalto e branco, estilo ficha técnica.">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="YGUAL FOTOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#eef1fb);--mut:light-dark(#5a6072,#9aa3bd);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf3,#26304f);--blue:#1240e0;--blue2:light-dark(#1240e0,#5b7cff);--ok:light-dark(#0b7a3b,#4cd38a);--warn:light-dark(#a15c00,#ffb547);--bad:light-dark(#b3261e,#ff7b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+
+header{background:var(--blue);color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;letter-spacing:.02em;flex:1}
+.pill{font-size:13px;background:rgba(255,255,255,.16);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.pill b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffb547;margin-right:6px;vertical-align:1px}
+.pill.on b{background:#4cd38a}
+
+main{max-width:760px;margin:0 auto;padding:16px 16px 110px}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border:0;padding:12px 4px;min-height:58px;font-size:14px;font-weight:500;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=true]{color:var(--blue2)}
+section[hidden]{display:none}
+
+.zone{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.zone h2{font-size:18px;margin-bottom:12px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 6px}
+label.f:first-of-type{margin-top:0}
+.row{display:flex;gap:8px;align-items:stretch}
+.row>select,.row>input{flex:1}
+select,input[type=text],input[type=date],input[type=search]{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:16px}
+.btn{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.path{font-family:"Space Grotesk",monospace;font-size:14px;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:14px;overflow-wrap:anywhere}
+.path span{color:var(--blue2);font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--blue)}
+
+.shoot{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0 4px}
+.shutter{width:112px;height:112px;border-radius:50%;background:var(--blue);border:6px solid var(--zone);box-shadow:0 0 0 3px var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+.shutter svg{width:46px;height:46px}
+.shutter input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.shutter.off{background:var(--line);box-shadow:0 0 0 3px var(--line);pointer-events:none}
+.hint{font-size:14px;color:var(--mut);text-align:center}
+.gal{font-size:14px;color:var(--blue2);font-weight:600;position:relative;padding:10px 12px}
+.gal input{position:absolute;inset:0;opacity:0}
+
+.last{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:8px}
+.tile{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--zone);border:1px solid var(--line);padding:0}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile i{position:absolute;right:4px;bottom:4px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#fff;background:var(--warn)}
+.tile i.ok{background:var(--ok)}
+.tile i.bad{background:var(--bad)}
+
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.filters .full{grid-column:1/-1}
+.filters label{font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.count{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px;font-size:14px;color:var(--mut);gap:8px}
+.day{margin:18px 0 8px;font-size:16px;font-family:"Space Grotesk",sans-serif;font-weight:600;display:flex;justify-content:space-between;border-bottom:2px solid var(--blue2);padding-bottom:4px}
+.day small{font-family:Inter,sans-serif;font-weight:400;color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:11px;line-height:1.25;padding:14px 6px 5px;text-align:left}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+
+dialog{border:0;border-radius:16px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(5,8,20,.6)}
+.dlg{padding:18px}
+.dlg h3{font-size:19px;margin-bottom:12px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#viewer{max-width:min(980px,98vw);max-height:94vh;overflow:auto}
+#viewer img{width:100%;max-height:68vh;object-fit:contain;background:#000;display:block;border-radius:16px 16px 0 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
+dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.steps{padding-left:20px;margin:6px 0 0;font-size:15px}
+.steps li{margin-bottom:6px}
+code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px;overflow-wrap:anywhere}
+.small{font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>YGUAL FOTOS</h1>
+  <span class="pill" id="queuePill" hidden></span>
+  <span class="pill" id="statusPill"><b></b><span>Modo teste</span></span>
+</header>
+
+<main>
+  <!-- ===================== FOTOGRAFAR ===================== -->
+  <section id="tab-foto">
+    <div class="zone">
+      <h2>Para onde vão as fotos?</h2>
+      <label class="f" for="selCliente">Cliente</label>
+      <div class="row">
+        <select id="selCliente"></select>
+        <button class="btn" id="addCliente" type="button">+ Novo</button>
+      </div>
+      <label class="f" for="selProjeto">Projeto</label>
+      <div class="row">
+        <select id="selProjeto"></select>
+        <button class="btn" id="addProjeto" type="button">+ Novo</button>
+      </div>
+      <label class="f" for="inpEndereco">Endereço</label>
+      <div class="row">
+        <input type="text" id="inpEndereco" list="listEnderecos" placeholder="Rua, número, bairro, cidade" autocomplete="off">
+        <button class="btn" id="btnGps" type="button" title="Preencher pelo GPS">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>GPS
+        </button>
+      </div>
+      <datalist id="listEnderecos"></datalist>
+      <label class="chk"><input type="checkbox" id="chkCarimbo" checked> Gravar cliente, endereço e data na foto</label>
+      <div class="path" id="pathPreview"></div>
+    </div>
+
+    <div class="shoot">
+      <label class="shutter off" id="shutter" aria-label="Tirar foto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>
+        <input type="file" id="inpCamera" accept="image/*" capture="environment">
+      </label>
+      <div class="hint" id="shootHint">Escolha cliente e projeto para liberar a câmera</div>
+      <label class="gal" id="galBtn" hidden>Enviar fotos da galeria<input type="file" id="inpGaleria" accept="image/*" multiple></label>
+    </div>
+
+    <div id="lastWrap" hidden>
+      <div class="count"><span>Fotos desta sessão</span><span id="lastInfo"></span></div>
+      <div class="last" id="lastGrid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== PAINEL ===================== -->
+  <section id="tab-painel" hidden>
+    <div class="zone">
+      <div class="filters">
+        <label>Cliente<select id="fCliente"></select></label>
+        <label>Projeto<select id="fProjeto"></select></label>
+        <label class="full">Endereço<input type="search" id="fEndereco" placeholder="Buscar por rua, bairro, cidade"></label>
+        <label>De<input type="date" id="fDe"></label>
+        <label>Até<input type="date" id="fAte"></label>
+      </div>
+    </div>
+    <div class="count">
+      <span id="countInfo">—</span>
+      <span class="row"><button class="btn" id="btnLimpar" type="button">Limpar filtros</button><button class="btn" id="btnAtualizar" type="button">Atualizar</button></span>
+    </div>
+    <div id="painelList"></div>
+  </section>
+
+  <!-- ===================== AJUSTES ===================== -->
+  <section id="tab-ajustes" hidden>
+    <div class="zone">
+      <h2>Quem está fotografando</h2>
+      <label class="f" for="inpFotografo">Seu nome (aparece no carimbo da foto)</label>
+      <input type="text" id="inpFotografo" placeholder="Ex.: João">
+    </div>
+
+    <div class="zone">
+      <h2>Dropbox da empresa</h2>
+      <p id="dbxStatus" class="small">Não conectado. As fotos ficam guardadas só neste celular (modo teste).</p>
+      <label class="f" for="inpAppKey">Chave do app (App key)</label>
+      <input type="text" id="inpAppKey" placeholder="Ex.: a1b2c3d4e5f6g7h" autocomplete="off" spellcheck="false">
+      <label class="f" for="inpRaiz">Pasta de trabalho no Dropbox</label>
+      <input type="text" id="inpRaiz" placeholder="/YGUAL FOTOS">
+      <div class="acts" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn pri" id="btnConectar" type="button">Conectar ao Dropbox</button>
+        <button class="btn danger" id="btnDesconectar" type="button" hidden>Desconectar</button>
+      </div>
+      <details style="margin-top:14px">
+        <summary>Como conseguir a chave do app (uma vez só, para a empresa toda)</summary>
+        <ol class="steps">
+          <li>Entre em <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> com a conta da empresa e toque em <b>Create app</b>.</li>
+          <li>Escolha <b>Scoped access</b> e depois <b>Full Dropbox</b>. Dê o nome <b>YGUAL FOTOS</b>.</li>
+          <li>Na aba <b>Permissions</b>, marque <code>files.content.write</code>, <code>files.content.read</code> e <code>files.metadata.read</code> e salve.</li>
+          <li>Na aba <b>Settings</b>, em <b>Redirect URIs</b>, adicione este endereço: <code id="redirShow"></code></li>
+          <li>Copie a <b>App key</b> e cole no campo acima. Não é preciso o App secret.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="zone">
+      <h2>Instalar no celular</h2>
+      <ol class="steps">
+        <li><b>iPhone:</b> abra no Safari, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</li>
+        <li><b>Android:</b> abra no Chrome, toque nos três pontinhos e depois em <b>Instalar app</b>.</li>
+      </ol>
+    </div>
+
+    <div class="zone">
+      <h2>Dados deste celular</h2>
+      <p class="small" id="localInfo"></p>
+      <button class="btn danger" id="btnLimparLocal" type="button">Apagar fotos de teste deste celular</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button type="button" data-tab="foto" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>Fotografar</button>
+  <button type="button" data-tab="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Painel</button>
+  <button type="button" data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
+</nav>
+
+<dialog id="dlgNovo"><form class="dlg" method="dialog" id="formNovo">
+  <h3 id="novoTitulo">Novo cliente</h3>
+  <input type="text" id="novoNome" required autocomplete="off">
+  <p class="small" id="novoAjuda"></p>
+  <div class="acts"><button class="btn" value="cancel" type="button" id="novoCancelar">Cancelar</button><button class="btn pri" type="submit">Criar</button></div>
+</form></dialog>
+
+<dialog id="viewer"><div>
+  <img id="vImg" alt="">
+  <div class="dlg">
+    <dl id="vInfo"></dl>
+    <div class="acts"><button class="btn" type="button" id="vFechar">Fechar</button></div>
+  </div>
+</div></dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/* =========================================================
+   YGUAL FOTOS — protótipo
+   - Antes de cada foto: cliente, projeto e endereço.
+   - Foto vai para: <pasta>/<Cliente>/<Projeto>/<AAAA-MM-DD>/<AAAA-MM-DD HHhMMmSSs - Endereço>.jpg
+   - Sem Dropbox conectado, tudo fica no próprio celular (modo teste).
+   - Sem internet, a foto entra numa fila e é enviada depois.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hms = d => `${pad(d.getHours())}h${pad(d.getMinutes())}m${pad(d.getSeconds())}s`;
+const brDate = s => { const [y,m,d] = s.split('-'); return `${d}/${m}/${y}`; };
+const DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const clean = s => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80);
+const sameName = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+const byName = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+
+/* ---------- armazenamento local (com plano B em memória) ---------- */
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem('yf.' + k); return v == null ? def : JSON.parse(v); } catch { return def; } },
+  set(k, v) { try { localStorage.setItem('yf.' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('yf.' + k); } catch {} }
+};
+
+const DB = (() => {
+  const mem = new Map();
+  let dbp = null;
+  try {
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('ygual-fotos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('fotos', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }).catch(() => null);
+  } catch { dbp = Promise.resolve(null); }
+  const tx = async (mode, fn) => {
+    const db = await dbp;
+    if (!db) return fn(null);
+    return new Promise((res, rej) => {
+      const t = db.transaction('fotos', mode), st = t.objectStore('fotos');
+      const out = fn(st);
+      t.oncomplete = () => res(out && out.result !== undefined ? out.result : out);
+      t.onerror = () => rej(t.error);
+    });
+  };
+  return {
+    put: f => tx('readwrite', st => st ? st.put(f) : mem.set(f.id, f)),
+    del: id => tx('readwrite', st => st ? st.delete(id) : mem.delete(id)),
+    all: () => tx('readonly', st => st ? st.getAll() : [...mem.values()]).then(r => r || []),
+    clear: () => tx('readwrite', st => st ? st.clear() : mem.clear())
+  };
+})();
+
+/* ---------- estado ---------- */
+const S = {
+  catalogo: LS.get('catalogo', []),           // [{nome, projetos:[{nome, enderecos:[]}]}]
+  sel: LS.get('sel', { cliente: '', projeto: '', endereco: '' }),
+  carimbo: LS.get('carimbo', true),
+  fotografo: LS.get('fotografo', ''),
+  appKey: LS.get('appKey', '') || 'l8iuj9rqne7erra', // chave do app YGUAL FOTOS (pública, não é senha)
+  raiz: LS.get('raiz', '/YGUAL FOTOS'),
+  auth: LS.get('auth', null),                 // {access, expira, refresh, pathRoot, nomeConta}
+  gps: null,                                  // {lat, lon, quando}
+  sessao: [],                                 // ids das fotos tiradas agora
+  remotas: [],                                // fotos listadas do Dropbox
+  thumbs: new Map()
+};
+const conectado = () => !!(S.auth && S.auth.refresh && S.appKey);
+const raiz = () => '/' + S.raiz.split('/').map(clean).filter(Boolean).join('/');
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ---------- abas ---------- */
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.tab)));
+function abrirAba(nome) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === nome));
+  document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== 'tab-' + nome);
+  if (nome === 'painel') carregarPainel();
+  if (nome === 'ajustes') mostrarAjustes();
+  scrollTo(0, 0);
+}
+
+/* =========================================================
+   CATÁLOGO: clientes, projetos, endereços
+   ========================================================= */
+function salvarCatalogo() { LS.set('catalogo', S.catalogo); }
+function acharCliente(n) { return S.catalogo.find(c => sameName(c.nome, n)); }
+function acharProjeto(c, p) { const cl = acharCliente(c); return cl && cl.projetos.find(x => sameName(x.nome, p)); }
+function garantir(cliente, projeto, endereco) {
+  if (!cliente) return;
+  let c = acharCliente(cliente);
+  if (!c) { c = { nome: cliente, projetos: [] }; S.catalogo.push(c); }
+  if (projeto) {
+    let p = c.projetos.find(x => sameName(x.nome, projeto));
+    if (!p) { p = { nome: projeto, enderecos: [] }; c.projetos.push(p); }
+    if (endereco && !p.enderecos.some(e => sameName(e, endereco))) p.enderecos.unshift(endereco);
+  }
+}
+
+function desenharDestino() {
+  const sc = $('selCliente'), sp = $('selProjeto');
+  const clientes = [...S.catalogo].sort((a, b) => byName(a.nome, b.nome));
+  sc.innerHTML = '<option value="">Escolha o cliente…</option>' + clientes.map(c => `<option${sameName(c.nome, S.sel.cliente) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+  const cl = acharCliente(S.sel.cliente);
+  const projetos = cl ? [...cl.projetos].sort((a, b) => byName(a.nome, b.nome)) : [];
+  sp.innerHTML = cl
+    ? '<option value="">Escolha o projeto…</option>' + projetos.map(p => `<option${sameName(p.nome, S.sel.projeto) ? ' selected' : ''}>${esc(p.nome)}</option>`).join('')
+    : '<option value="">Escolha o cliente primeiro</option>';
+  sp.disabled = !cl; $('addProjeto').disabled = !cl;
+  const pr = acharProjeto(S.sel.cliente, S.sel.projeto);
+  $('listEnderecos').innerHTML = (pr ? pr.enderecos : []).map(e => `<option value="${esc(e)}">`).join('');
+  $('inpEndereco').value = S.sel.endereco || '';
+  $('chkCarimbo').checked = S.carimbo;
+
+  const pronto = !!(cl && pr);
+  $('shutter').classList.toggle('off', !pronto);
+  $('inpCamera').disabled = $('inpGaleria').disabled = !pronto;
+  $('galBtn').hidden = !pronto;
+  $('shootHint').textContent = pronto ? 'Toque para fotografar. As próximas fotos vão para o mesmo lugar.' : 'Escolha cliente e projeto para liberar a câmera';
+
+  const hoje = ymd(new Date());
+  $('pathPreview').innerHTML = `${esc(raiz())} / <span>${esc(clean(S.sel.cliente) || 'Cliente')}</span> / <span>${esc(clean(S.sel.projeto) || 'Projeto')}</span> / ${hoje} /`
+    + `<br><span>${hoje} ${hms(new Date()).slice(0, 6)}…${S.sel.endereco ? ' - ' + esc(clean(S.sel.endereco)) : ''}.jpg</span>`;
+}
+
+$('selCliente').addEventListener('change', e => {
+  S.sel = { cliente: e.target.value, projeto: '', endereco: '' };
+  LS.set('sel', S.sel); desenharDestino();
+});
+$('selProjeto').addEventListener('change', e => {
+  S.sel.projeto = e.target.value;
+  const pr = acharProjeto(S.sel.cliente, S.sel.projeto);
+  S.sel.endereco = pr && pr.enderecos[0] || '';
+  LS.set('sel', S.sel); desenharDestino();
+});
+$('inpEndereco').addEventListener('input', e => { S.sel.endereco = e.target.value; LS.set('sel', S.sel); desenharDestinoLeve(); });
+function desenharDestinoLeve() { // atualiza só a prévia do caminho enquanto digita
+  const hoje = ymd(new Date());
+  $('pathPreview').innerHTML = `${esc(raiz())} / <span>${esc(clean(S.sel.cliente) || 'Cliente')}</span> / <span>${esc(clean(S.sel.projeto) || 'Projeto')}</span> / ${hoje} /`
+    + `<br><span>${hoje} ${hms(new Date()).slice(0, 6)}…${S.sel.endereco ? ' - ' + esc(clean(S.sel.endereco)) : ''}.jpg</span>`;
+}
+$('chkCarimbo').addEventListener('change', e => { S.carimbo = e.target.checked; LS.set('carimbo', S.carimbo); });
+
+/* --- diálogo "novo cliente / novo projeto" (sem prompt(), funciona em qualquer navegador) --- */
+let novoTipo = 'cliente';
+function abrirNovo(tipo) {
+  novoTipo = tipo;
+  $('novoTitulo').textContent = tipo === 'cliente' ? 'Novo cliente' : `Novo projeto de ${S.sel.cliente}`;
+  $('novoNome').placeholder = tipo === 'cliente' ? 'Nome do cliente' : 'Nome do projeto (ex.: Loja Centro, Reforma 2026)';
+  $('novoAjuda').textContent = tipo === 'cliente' ? 'Vira uma pasta nova no Dropbox e fica disponível para toda a equipe.' : 'Vira uma pasta dentro do cliente.';
+  $('novoNome').value = '';
+  $('dlgNovo').showModal(); $('novoNome').focus();
+}
+$('addCliente').addEventListener('click', () => abrirNovo('cliente'));
+$('addProjeto').addEventListener('click', () => abrirNovo('projeto'));
+$('novoCancelar').addEventListener('click', () => $('dlgNovo').close());
+$('formNovo').addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = clean($('novoNome').value);
+  if (!nome) return;
+  if (novoTipo === 'cliente') {
+    const ex = acharCliente(nome);
+    garantir(ex ? ex.nome : nome);
+    S.sel = { cliente: ex ? ex.nome : nome, projeto: '', endereco: '' };
+    if (ex) toast('Esse cliente já existia, foi selecionado.');
+  } else {
+    const ex = acharProjeto(S.sel.cliente, nome);
+    garantir(S.sel.cliente, ex ? ex.nome : nome);
+    S.sel.projeto = ex ? ex.nome : nome; S.sel.endereco = ex && ex.enderecos[0] || '';
+    if (ex) toast('Esse projeto já existia, foi selecionado.');
+  }
+  salvarCatalogo(); LS.set('sel', S.sel); desenharDestino();
+  $('dlgNovo').close();
+});
+
+/* =========================================================
+   GPS e endereço
+   ========================================================= */
+function pegarGps(timeout = 10000, maxAge = 60000) {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        p => { S.gps = { lat: p.coords.latitude, lon: p.coords.longitude, quando: Date.now() }; res(S.gps); },
+        () => res(null), { enableHighAccuracy: true, timeout, maximumAge: maxAge });
+    } catch { res(null); }
+  });
+}
+async function enderecoDoGps(g) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${g.lat}&lon=${g.lon}&accept-language=pt-BR&zoom=18`);
+    const j = await r.json(), a = j.address || {};
+    const rua = [a.road, a.house_number].filter(Boolean).join(', ');
+    const bairro = a.suburb || a.neighbourhood || a.quarter || '';
+    const cidade = a.city || a.town || a.village || a.municipality || '';
+    return [rua, bairro, cidade].filter(Boolean).join(' - ') || j.display_name || '';
+  } catch { return ''; }
+}
+$('btnGps').addEventListener('click', async () => {
+  const b = $('btnGps'); b.disabled = true; toast('Buscando sua localização…');
+  const g = await pegarGps(15000, 0);
+  if (!g) { b.disabled = false; return toast('Não deu para pegar o GPS. Confira a permissão de localização.'); }
+  const end = await enderecoDoGps(g);
+  b.disabled = false;
+  if (end) { S.sel.endereco = end; LS.set('sel', S.sel); $('inpEndereco').value = end; desenharDestinoLeve(); toast('Endereço preenchido. Confira o número.'); }
+  else toast(`Posição salva (${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}), mas sem nome de rua. Digite o endereço.`);
+});
+
+/* =========================================================
+   FOTO: ajustar tamanho, carimbar, guardar, enviar
+   ========================================================= */
+function carregarImagem(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Imagem inválida')); };
+    img.src = url;
+  });
+}
+const paraBlob = (cv, q) => new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+
+async function processar(file, meta) {
+  const img = await carregarImagem(file);              // navegadores atuais já corrigem a rotação (EXIF)
+  const MAX = 2560, k = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+  if (meta.carimbo) {
+    const fs = Math.max(14, Math.round(Math.min(w, h) / 34)), lh = fs * 1.3;
+    const d = new Date(meta.quando);
+    const linhas = [
+      `${meta.cliente} · ${meta.projeto}`,
+      meta.endereco || '',
+      `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+        + (meta.lat != null ? ` · ${meta.lat.toFixed(5)}, ${meta.lon.toFixed(5)}` : '')
+        + (meta.fotografo ? ` · ${meta.fotografo}` : '')
+    ].filter(Boolean);
+    const bh = lh * linhas.length + fs;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, h - bh, w, bh);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
+    linhas.forEach((t, i) => {
+      ctx.font = `${i === 0 ? 600 : 400} ${fs}px Inter, system-ui, sans-serif`;
+      let s = t; while (ctx.measureText(s).width > w - fs * 1.2 && s.length > 4) s = s.slice(0, -2);
+      if (s !== t) s = s.slice(0, -1) + '…';
+      ctx.fillText(s, fs * 0.6, h - bh + fs * 0.5 + i * lh);
+    });
+  }
+  const blob = await paraBlob(cv, 0.86);
+  const tk = 360 / Math.max(w, h), tc = document.createElement('canvas');
+  tc.width = Math.round(w * tk); tc.height = Math.round(h * tk);
+  tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
+  const thumb = await paraBlob(tc, 0.72);
+  return { blob, thumb };
+}
+
+function caminhoDe(m) {
+  const d = new Date(m.quando);
+  const nome = `${ymd(d)} ${hms(d)}${m.endereco ? ' - ' + clean(m.endereco) : ''}.jpg`;
+  return `${raiz()}/${clean(m.cliente)}/${clean(m.projeto)}/${ymd(d)}/${nome}`;
+}
+
+async function fotografar(files) {
+  const cliente = S.sel.cliente, projeto = S.sel.projeto, endereco = clean(S.sel.endereco);
+  if (!cliente || !projeto) return toast('Escolha cliente e projeto antes.');
+  garantir(cliente, projeto, endereco); salvarCatalogo(); desenharDestino();
+  // GPS rápido (não trava a foto): usa a última posição se a nova demorar
+  const g = (await Promise.race([pegarGps(2500, 30000), new Promise(r => setTimeout(() => r(null), 2600))])) || S.gps;
+  for (const [i, file] of [...files].entries()) {
+    const quando = Date.now() + i * 1000; // fotos da galeria em lote ganham segundos diferentes
+    const meta = { cliente, projeto, endereco, quando, fotografo: S.fotografo, carimbo: S.carimbo, lat: g ? g.lat : null, lon: g ? g.lon : null };
+    try {
+      const { blob, thumb } = await processar(file, meta);
+      const f = { id: `${quando}-${Math.random().toString(36).slice(2, 8)}`, ...meta, caminho: caminhoDe(meta), status: conectado() ? 'pendente' : 'local', blob, thumb };
+      await DB.put(f);
+      S.sessao.unshift(f.id);
+    } catch (e) { console.error('foto', e); toast('Não consegui ler essa foto.'); }
+  }
+  await desenharSessao();
+  if (conectado()) enviarFila(); else toast('Foto guardada neste celular (modo teste).');
+}
+$('inpCamera').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) fotografar(fs); });
+$('inpGaleria').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) fotografar(fs); });
+
+const urlsSessao = [];
+async function desenharSessao() {
+  const todas = await DB.all(), mapa = new Map(todas.map(f => [f.id, f]));
+  const fotos = S.sessao.map(id => mapa.get(id)).filter(Boolean);
+  $('lastWrap').hidden = !fotos.length;
+  urlsSessao.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const env = fotos.filter(f => f.status === 'enviada').length;
+  $('lastInfo').textContent = conectado() ? `${env} de ${fotos.length} no Dropbox` : `${fotos.length} no celular`;
+  $('lastGrid').innerHTML = fotos.map(f => {
+    const u = URL.createObjectURL(f.thumb); urlsSessao.push(u);
+    const ic = f.status === 'enviada' ? '<i class="ok" title="No Dropbox">✓</i>' : f.status === 'erro' ? '<i class="bad" title="Erro, vai tentar de novo">!</i>' : f.status === 'local' ? '' : '<i title="Aguardando envio">↑</i>';
+    return `<button class="tile" type="button" data-id="${esc(f.id)}"><img src="${u}" alt="">${ic}</button>`;
+  }).join('');
+  atualizarFilaPill(todas);
+}
+$('lastGrid').addEventListener('click', async e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const f = (await DB.all()).find(x => x.id === b.dataset.id); if (f) abrirFoto(f);
+});
+
+function atualizarFilaPill(todas) {
+  const n = todas.filter(f => f.status === 'pendente' || f.status === 'erro').length;
+  $('queuePill').hidden = !n || !conectado();
+  $('queuePill').textContent = `${n} na fila`;
+}
+
+/* =========================================================
+   DROPBOX (login sem servidor: OAuth com PKCE)
+   ========================================================= */
+const redirectUri = () => location.origin + location.pathname;
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// O Dropbox exige que acentos no cabeçalho venham como \uXXXX
+const argHeader = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+async function conectarDropbox() {
+  const key = $('inpAppKey').value.trim();
+  if (!key) return toast('Cole a chave do app (App key) primeiro.');
+  S.appKey = key; LS.set('appKey', key);
+  S.raiz = $('inpRaiz').value.trim() || '/YGUAL FOTOS'; LS.set('raiz', S.raiz);
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  LS.set('pkce', verifier);
+  const u = new URL('https://www.dropbox.com/oauth2/authorize');
+  u.search = new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline', redirect_uri: redirectUri() });
+  location.href = u.toString();
+}
+
+async function terminarLogin() {
+  const q = new URLSearchParams(location.search), code = q.get('code'), verifier = LS.get('pkce', null);
+  if (q.get('error')) { history.replaceState(null, '', redirectUri()); toast('Conexão com o Dropbox cancelada.'); return; }
+  if (!code || !verifier) return;
+  history.replaceState(null, '', redirectUri());
+  try {
+    const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ code, grant_type: 'authorization_code', code_verifier: verifier, client_id: S.appKey, redirect_uri: redirectUri() }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error_description || 'erro');
+    S.auth = { access: j.access_token, expira: Date.now() + (j.expires_in - 60) * 1000, refresh: j.refresh_token };
+    LS.del('pkce');
+    // Conta de equipe (Dropbox Business): usar a raiz da equipe para enxergar as pastas compartilhadas da empresa
+    const conta = await dbx('users/get_current_account', null, { semRaiz: true });
+    S.auth.nomeConta = conta.name && conta.name.display_name || conta.email || '';
+    if (conta.root_info && conta.root_info.root_namespace_id !== conta.root_info.home_namespace_id)
+      S.auth.pathRoot = JSON.stringify({ '.tag': 'root', root: conta.root_info.root_namespace_id });
+    LS.set('auth', S.auth);
+    toast('Dropbox conectado!');
+    await sincronizarCatalogo();
+    enviarFila();
+  } catch (e) { S.auth = null; LS.del('auth'); toast('Não consegui conectar ao Dropbox: ' + e.message); }
+  atualizarStatus();
+}
+
+async function token() {
+  if (!S.auth) throw new Error('Dropbox não conectado');
+  if (Date.now() < S.auth.expira) return S.auth.access;
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: S.auth.refresh, client_id: S.appKey }) });
+  const j = await r.json();
+  if (!r.ok) { if (r.status === 400 || r.status === 401) { S.auth = null; LS.del('auth'); atualizarStatus(); } throw new Error(j.error_description || 'Sessão do Dropbox expirou'); }
+  S.auth.access = j.access_token; S.auth.expira = Date.now() + (j.expires_in - 60) * 1000; LS.set('auth', S.auth);
+  return S.auth.access;
+}
+
+// Chamada à API do Dropbox. corpo = objeto JSON (rpc) ou Blob (upload).
+async function dbx(rota, arg, opt = {}) {
+  const content = opt.content, headers = { Authorization: 'Bearer ' + await token() };
+  if (S.auth.pathRoot && !opt.semRaiz) headers['Dropbox-API-Path-Root'] = S.auth.pathRoot;
+  let body;
+  if (content) { headers['Dropbox-API-Arg'] = argHeader(arg); if (opt.blob) { headers['Content-Type'] = 'application/octet-stream'; body = opt.blob; } }
+  else if (arg != null) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(arg); }
+  const r = await fetch(`https://${content ? 'content' : 'api'}.dropboxapi.com/2/${rota}`, { method: 'POST', headers, body });
+  if (!r.ok) { const t = await r.text(); const e = new Error(t.slice(0, 200)); e.status = r.status; throw e; }
+  return opt.raw ? r : r.json();
+}
+
+let enviando = false;
+async function enviarFila() {
+  if (enviando || !conectado() || !navigator.onLine) return;
+  enviando = true;
+  try {
+    const fila = (await DB.all()).filter(f => f.status === 'pendente' || f.status === 'erro').sort((a, b) => a.quando - b.quando);
+    for (const f of fila) {
+      try {
+        f.caminho = caminhoDe(f); // respeita a pasta configurada agora
+        const r = await dbx('files/upload', { path: f.caminho, mode: 'add', autorename: true, client_modified: new Date(f.quando).toISOString().replace(/\.\d+Z$/, 'Z') }, { content: true, blob: f.blob });
+        f.caminho = r.path_display; f.status = 'enviada'; f.blob = null; // libera espaço: o original já está no Dropbox
+      } catch (e) {
+        f.status = 'erro'; f.erro = e.message;
+        if (e.status === 401) break;
+      }
+      await DB.put(f); desenharSessao();
+    }
+  } finally { enviando = false; }
+  const restam = (await DB.all()).filter(f => f.status === 'pendente' || f.status === 'erro').length;
+  if (restam) toast(`${restam} foto(s) aguardando internet para enviar.`);
+}
+addEventListener('online', enviarFila);
+setInterval(enviarFila, 30000);
+
+// Lê as pastas do Dropbox para montar a lista de clientes/projetos e o painel
+async function listarDropbox() {
+  let r = await dbx('files/list_folder', { path: raiz(), recursive: true, limit: 2000 }).catch(e => {
+    if (e.status === 409) return { entries: [], has_more: false }; // pasta ainda não existe
+    throw e;
+  });
+  const ent = [...r.entries];
+  while (r.has_more) { r = await dbx('files/list_folder/continue', { cursor: r.cursor }); ent.push(...r.entries); }
+  return ent;
+}
+const RE_NOME = /^(\d{4}-\d{2}-\d{2}) (\d{2})h(\d{2})m(\d{2})s(?: - (.*?))?(?: \(\d+\))?\.jpe?g$/i;
+function interpretar(ent) {
+  const base = raiz().toLowerCase(), fotos = [], pastas = [];
+  for (const e of ent) {
+    const rel = e.path_display.slice(raiz().length + 1); if (!e.path_lower.startsWith(base + '/')) continue;
+    const partes = rel.split('/');
+    if (e['.tag'] === 'folder') { if (partes.length <= 2) pastas.push(partes); continue; }
+    if (partes.length < 3 || !/\.(jpe?g|png|heic|webp)$/i.test(e.name)) continue;
+    const m = e.name.match(RE_NOME);
+    const dt = m ? new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`) : new Date(e.client_modified);
+    fotos.push({ id: 'dbx:' + e.id, remota: true, cliente: partes[0], projeto: partes[1], endereco: m && m[5] || '', quando: dt.getTime(), caminho: e.path_display, status: 'enviada' });
+  }
+  return { fotos, pastas };
+}
+async function sincronizarCatalogo() {
+  if (!conectado()) return;
+  try {
+    const { fotos, pastas } = interpretar(await listarDropbox());
+    pastas.forEach(p => garantir(p[0], p[1]));
+    fotos.sort((a, b) => b.quando - a.quando).forEach(f => garantir(f.cliente, f.projeto, f.endereco));
+    S.remotas = fotos; salvarCatalogo(); desenharDestino();
+  } catch (e) { console.warn('sync', e); }
+}
+
+$('btnConectar').addEventListener('click', conectarDropbox);
+$('btnDesconectar').addEventListener('click', async () => {
+  try { await dbx('auth/token/revoke', null); } catch {}
+  S.auth = null; LS.del('auth'); S.remotas = []; atualizarStatus(); mostrarAjustes(); toast('Dropbox desconectado deste celular.');
+});
+$('inpRaiz').addEventListener('change', e => { S.raiz = e.target.value.trim() || '/YGUAL FOTOS'; LS.set('raiz', S.raiz); desenharDestino(); sincronizarCatalogo(); });
+$('inpAppKey').addEventListener('change', e => { S.appKey = e.target.value.trim(); LS.set('appKey', S.appKey); });
+$('inpFotografo').addEventListener('input', e => { S.fotografo = e.target.value.trim(); LS.set('fotografo', S.fotografo); });
+
+function atualizarStatus() {
+  const on = conectado();
+  $('statusPill').classList.toggle('on', on);
+  $('statusPill').lastElementChild.textContent = on ? 'Dropbox' : 'Modo teste';
+}
+async function mostrarAjustes() {
+  const on = conectado();
+  $('inpAppKey').value = S.appKey; $('inpRaiz').value = S.raiz; $('inpFotografo').value = S.fotografo;
+  $('redirShow').textContent = redirectUri();
+  $('btnConectar').hidden = on; $('btnDesconectar').hidden = !on;
+  $('dbxStatus').textContent = on
+    ? `Conectado${S.auth.nomeConta ? ' como ' + S.auth.nomeConta : ''}${S.auth.pathRoot ? ' (pastas da equipe)' : ''}. As fotos vão direto para ${raiz()}.`
+    : 'Não conectado. As fotos ficam guardadas só neste celular (modo teste).';
+  const todas = await DB.all();
+  const loc = todas.filter(f => f.blob);
+  $('localInfo').textContent = `${loc.length} foto(s) guardadas neste celular` + (on ? `, ${todas.filter(f => f.status !== 'enviada').length} ainda não enviadas.` : '.');
+}
+$('btnLimparLocal').addEventListener('click', async () => {
+  const todas = await DB.all(), pend = todas.filter(f => f.status === 'pendente' || f.status === 'erro').length;
+  if (pend && conectado()) return toast(`Ainda há ${pend} foto(s) não enviadas. Espere a internet voltar.`);
+  await DB.clear(); S.sessao = []; desenharSessao(); mostrarAjustes(); toast('Fotos locais apagadas.');
+});
+
+/* =========================================================
+   PAINEL
+   ========================================================= */
+let painelFotos = [], urlsPainel = [];
+async function carregarPainel(forcar) {
+  $('countInfo').textContent = 'Carregando…';
+  if (conectado() && (forcar || !S.remotas.length)) await sincronizarCatalogo();
+  const locais = (await DB.all()).filter(f => f.status !== 'enviada' || !conectado());
+  const remotasCaminhos = new Set(S.remotas.map(f => f.caminho.toLowerCase()));
+  painelFotos = [...S.remotas, ...locais.filter(f => !remotasCaminhos.has(f.caminho.toLowerCase()))];
+  montarFiltros(); desenharPainel();
+}
+function montarFiltros() {
+  const fc = $('fCliente'), fp = $('fProjeto'), vc = fc.value, vp = fp.value;
+  const clientes = [...new Set(painelFotos.map(f => f.cliente))].sort(byName);
+  fc.innerHTML = '<option value="">Todos</option>' + clientes.map(c => `<option${c === vc ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  const projetos = [...new Set(painelFotos.filter(f => !fc.value || f.cliente === fc.value).map(f => f.projeto))].sort(byName);
+  fp.innerHTML = '<option value="">Todos</option>' + projetos.map(p => `<option${p === vp ? ' selected' : ''}>${esc(p)}</option>`).join('');
+}
+const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function filtrar() {
+  const c = $('fCliente').value, p = $('fProjeto').value, e = semAcento($('fEndereco').value.trim());
+  const de = $('fDe').value, ate = $('fAte').value;
+  return painelFotos.filter(f => {
+    const dia = ymd(new Date(f.quando));
+    return (!c || f.cliente === c) && (!p || f.projeto === p) && (!e || semAcento(f.endereco).includes(e))
+      && (!de || dia >= de) && (!ate || dia <= ate);
+  }).sort((a, b) => b.quando - a.quando);
+}
+let obs;
+function desenharPainel() {
+  urlsPainel.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const lista = filtrar();
+  $('countInfo').textContent = `${lista.length} foto(s)` + (conectado() ? '' : ' neste celular');
+  if (!lista.length) {
+    $('painelList').innerHTML = `<div class="empty">${painelFotos.length ? 'Nenhuma foto com esses filtros.' : 'Ainda não há fotos. Tire a primeira na aba Fotografar.'}</div>`;
+    return;
+  }
+  const grupos = new Map();
+  lista.slice(0, 600).forEach(f => { const d = ymd(new Date(f.quando)); if (!grupos.has(d)) grupos.set(d, []); grupos.get(d).push(f); });
+  $('painelList').innerHTML = [...grupos].map(([d, fs]) => {
+    const wd = DIAS[new Date(d + 'T12:00').getDay()];
+    return `<div class="day">${brDate(d)} <small>${wd} · ${fs.length} foto(s)</small></div><div class="grid">`
+      + fs.map(f => {
+        let src = '';
+        if (f.thumb) { src = URL.createObjectURL(f.thumb); urlsPainel.push(src); }
+        else if (S.thumbs.has(f.caminho)) src = S.thumbs.get(f.caminho);
+        const ic = f.status === 'local' ? '' : f.status !== 'enviada' ? '<i title="Aguardando envio">↑</i>' : '';
+        return `<button class="tile" type="button" data-k="${esc(f.id)}"><img ${src ? `src="${src}"` : `data-p="${esc(f.caminho)}"`} alt=""><span class="cap">${esc(f.cliente)} · ${esc(f.projeto)}${f.endereco ? '<br>' + esc(f.endereco) : ''}</span>${ic}</button>`;
+      }).join('') + '</div>';
+  }).join('') + (lista.length > 600 ? '<p class="empty">Mostrando as 600 mais recentes. Use os filtros para achar as outras.</p>' : '');
+  // miniaturas do Dropbox só quando aparecem na tela
+  if (obs) obs.disconnect();
+  obs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { obs.unobserve(en.target); miniatura(en.target); } }), { rootMargin: '300px' });
+  document.querySelectorAll('#painelList img[data-p]').forEach(i => obs.observe(i));
+}
+let fila = Promise.resolve();
+function miniatura(img) {
+  const p = img.dataset.p;
+  fila = fila.then(async () => {
+    try {
+      const r = await dbx('files/get_thumbnail_v2', { resource: { '.tag': 'path', path: p }, format: 'jpeg', size: 'w256h256', mode: 'fitone_bestfit' }, { content: true, raw: true });
+      const u = URL.createObjectURL(await r.blob()); S.thumbs.set(p, u); img.src = u;
+    } catch {}
+  });
+}
+['fCliente', 'fProjeto', 'fEndereco', 'fDe', 'fAte'].forEach(id => $(id).addEventListener('input', () => { if (id === 'fCliente') { $('fProjeto').value = ''; montarFiltros(); } desenharPainel(); }));
+$('btnLimpar').addEventListener('click', () => { ['fCliente', 'fProjeto', 'fEndereco', 'fDe', 'fAte'].forEach(id => $(id).value = ''); montarFiltros(); desenharPainel(); });
+$('btnAtualizar').addEventListener('click', () => carregarPainel(true));
+$('painelList').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const f = painelFotos.find(x => x.id === b.dataset.k); if (f) abrirFoto(f);
+});
+
+/* ---------- visualizador ---------- */
+let vUrl = null;
+async function abrirFoto(f) {
+  if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; }
+  const img = $('vImg'); img.removeAttribute('src');
+  const d = new Date(f.quando);
+  const st = { enviada: 'No Dropbox', pendente: 'Aguardando envio', erro: 'Erro no envio, vai tentar de novo', local: 'Só neste celular (modo teste)' }[f.status] || f.status;
+  $('vInfo').innerHTML = [
+    ['Cliente', f.cliente], ['Projeto', f.projeto], ['Endereço', f.endereco || '—'],
+    ['Data', `${brDate(ymd(d))} às ${pad(d.getHours())}:${pad(d.getMinutes())}`],
+    ...(f.lat != null ? [['GPS', `${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}`]] : []),
+    ...(f.fotografo ? [['Fotógrafo', f.fotografo]] : []),
+    ['Situação', st], ['Pasta', f.caminho]
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  $('viewer').showModal();
+  if (f.blob) { vUrl = URL.createObjectURL(f.blob); img.src = vUrl; }
+  else if (f.thumb) { vUrl = URL.createObjectURL(f.thumb); img.src = vUrl; }
+  if (!f.blob && conectado()) {
+    try { const r = await dbx('files/get_temporary_link', { path: f.caminho }); img.src = r.link; } catch {}
+  }
+}
+$('vFechar').addEventListener('click', () => $('viewer').close());
+$('viewer').addEventListener('click', e => { if (e.target === $('viewer')) $('viewer').close(); });
+
+/* ---------- início ---------- */
+async function iniciar() {
+  atualizarStatus(); desenharDestino(); mostrarAjustes();
+  await terminarLogin();
+  desenharSessao();
+  if (conectado()) { sincronizarCatalogo(); enviarFila(); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+iniciar();
+}
+</script>
+</body>
+</html>
