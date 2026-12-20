@@ -89,6 +89,8 @@ dialog::backdrop{background:rgba(5,8,20,.6)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
 dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
 
+.aviso{background:light-dark(#fff4e0,#2d2208);border:1px solid var(--warn);color:var(--ink);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.lnk{background:none;border:0;padding:0;color:var(--blue2);font-weight:600;text-decoration:underline;font-size:15px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .steps{padding-left:20px;margin:6px 0 0;font-size:15px}
@@ -108,6 +110,7 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 <main>
   <!-- ===================== FOTOGRAFAR ===================== -->
   <section id="tab-foto">
+    <div class="aviso" id="avisoTeste" hidden>Modo teste: as fotos estão ficando só neste celular. <button type="button" class="lnk" id="irAjustes">Conectar ao Dropbox</button></div>
     <div class="zone">
       <h2>Para onde vão as fotos?</h2>
       <label class="f" for="selCliente">Cliente</label>
@@ -186,13 +189,23 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
         <button class="btn" id="btnEnviar" type="button" hidden>Enviar fotos pendentes</button>
         <button class="btn danger" id="btnDesconectar" type="button" hidden>Desconectar</button>
       </div>
+      <div id="passoCodigo" hidden style="margin-top:14px">
+        <ol class="steps">
+          <li>Na página do Dropbox que abriu, toque em <b>Continuar</b> e depois em <b>Permitir</b>.</li>
+          <li>O Dropbox mostra um <b>código</b>. Copie esse código.</li>
+          <li>Volte para este app, cole o código abaixo e toque em <b>Concluir</b>.</li>
+        </ol>
+        <label class="f" for="inpCodigo">Código do Dropbox</label>
+        <div class="row"><input type="text" id="inpCodigo" autocomplete="off" spellcheck="false" placeholder="Cole o código aqui"><button class="btn pri" id="btnCodigo" type="button">Concluir</button></div>
+        <p class="small"><a href="#" id="abrirDbxDeNovo">Abrir a página do Dropbox de novo</a></p>
+      </div>
+      <p id="dbxErro" class="small" style="color:var(--bad)" hidden></p>
       <details style="margin-top:14px">
         <summary>Como conseguir a chave do app (uma vez só, para a empresa toda)</summary>
         <ol class="steps">
           <li>Entre em <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> com a conta da empresa e toque em <b>Create app</b>.</li>
           <li>Escolha <b>Scoped access</b> e depois <b>Full Dropbox</b>. Dê o nome <b>YGUAL FOTOS</b>.</li>
           <li>Na aba <b>Permissions</b>, marque <code>files.content.write</code>, <code>files.content.read</code> e <code>files.metadata.read</code> e salve.</li>
-          <li>Na aba <b>Settings</b>, em <b>Redirect URIs</b>, adicione este endereço: <code id="redirShow"></code></li>
           <li>Copie a <b>App key</b> e cole no campo acima. Não é preciso o App secret.</li>
         </ol>
       </details>
@@ -567,27 +580,45 @@ const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 // O Dropbox exige que acentos no cabeçalho venham como \uXXXX
 const argHeader = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 
+let urlLogin = '';
 async function conectarDropbox() {
-  const key = $('inpAppKey').value.trim();
+  const key = $('inpAppKey').value.trim() || S.appKey;
   if (!key) return toast('Cole a chave do app (App key) primeiro.');
   S.appKey = key; LS.set('appKey', key);
   S.raiz = $('inpRaiz').value.trim() || '/YGUAL FOTOS'; LS.set('raiz', S.raiz);
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   LS.set('pkce', verifier);
+  // Sem redirect_uri: o Dropbox mostra um código para copiar. Assim funciona igual no Android,
+  // no iPhone e com o app instalado na tela inicial (que não divide memória com o navegador).
   const u = new URL('https://www.dropbox.com/oauth2/authorize');
-  u.search = new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline', redirect_uri: redirectUri() });
-  location.href = u.toString();
+  u.search = new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline' });
+  urlLogin = u.toString();
+  $('passoCodigo').hidden = false; mostrarErroLogin(''); $('inpCodigo').value = '';
+  window.open(urlLogin, '_blank', 'noopener');
+}
+$('abrirDbxDeNovo').addEventListener('click', e => { e.preventDefault(); if (urlLogin) window.open(urlLogin, '_blank', 'noopener'); else conectarDropbox(); });
+$('btnCodigo').addEventListener('click', () => {
+  const code = $('inpCodigo').value.trim();
+  if (!code) return toast('Cole o código que o Dropbox mostrou.');
+  trocarCodigo(code, null);
+});
+
+function mostrarErroLogin(msg) {
+  LS.set('erroLogin', msg);
+  $('dbxErro').textContent = msg; $('dbxErro').hidden = !msg;
 }
 
-async function terminarLogin() {
-  const q = new URLSearchParams(location.search), code = q.get('code'), verifier = LS.get('pkce', null);
-  if (q.get('error')) { history.replaceState(null, '', redirectUri()); toast('Conexão com o Dropbox cancelada.'); return; }
-  if (!code || !verifier) return;
-  history.replaceState(null, '', redirectUri());
+async function trocarCodigo(code, redirect) {
+  const verifier = LS.get('pkce', null);
+  if (!verifier) return mostrarErroLogin('Esse código é de outra tentativa. Toque em "Conectar ao Dropbox" de novo.');
+  $('btnCodigo').disabled = true; toast('Conectando…');
   try {
-    const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ code, grant_type: 'authorization_code', code_verifier: verifier, client_id: S.appKey, redirect_uri: redirectUri() }) });
-    const j = await r.json(); if (!r.ok) throw new Error(j.error_description || 'erro');
+    const corpo = { code, grant_type: 'authorization_code', code_verifier: verifier, client_id: S.appKey };
+    if (redirect) corpo.redirect_uri = redirect;
+    const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams(corpo) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(/invalid_grant/i.test(j.error || '') ? 'código inválido ou já usado. Toque em "Conectar ao Dropbox" e tente de novo.' : (j.error_description || j.error || 'erro ' + r.status));
     S.auth = { access: j.access_token, expira: Date.now() + (j.expires_in - 60) * 1000, refresh: j.refresh_token };
     LS.del('pkce');
     // Conta de equipe (Dropbox Business): usar a raiz da equipe para enxergar as pastas compartilhadas da empresa
@@ -596,12 +627,26 @@ async function terminarLogin() {
     if (conta.root_info && conta.root_info.root_namespace_id !== conta.root_info.home_namespace_id)
       S.auth.pathRoot = JSON.stringify({ '.tag': 'root', root: conta.root_info.root_namespace_id });
     LS.set('auth', S.auth);
+    mostrarErroLogin('');
+    $('passoCodigo').hidden = true;
     toast('Dropbox conectado!');
+    atualizarStatus(); mostrarAjustes();
     await promoverLocais();
     await sincronizarCatalogo();
-    enviarFila();
-  } catch (e) { S.auth = null; LS.del('auth'); toast('Não consegui conectar ao Dropbox: ' + e.message); }
-  atualizarStatus();
+    await enviarFila(); desenharSessao();
+  } catch (e) {
+    S.auth = null; LS.del('auth');
+    mostrarErroLogin('Não consegui conectar ao Dropbox: ' + (e.message || e));
+  } finally { $('btnCodigo').disabled = false; atualizarStatus(); }
+}
+
+// Compatibilidade: se o Dropbox voltar para o app com ?code= (fluxo com Redirect URI)
+async function terminarLogin() {
+  const q = new URLSearchParams(location.search), code = q.get('code');
+  if (q.get('error')) { history.replaceState(null, '', redirectUri()); mostrarErroLogin('Conexão com o Dropbox cancelada.'); return; }
+  if (!code) return;
+  history.replaceState(null, '', redirectUri());
+  await trocarCodigo(code, redirectUri());
 }
 
 async function token() {
@@ -700,6 +745,15 @@ async function sincronizarCatalogo() {
 }
 
 $('btnConectar').addEventListener('click', conectarDropbox);
+$('irAjustes').addEventListener('click', () => abrirAba('ajustes'));
+$('statusPill').addEventListener('click', () => abrirAba('ajustes'));
+// Se outra janela do app conectou, este app também passa a usar a conexão
+function recarregarAuth() {
+  const a = LS.get('auth', null);
+  if (!!a !== !!S.auth || (a && S.auth && a.refresh !== S.auth.refresh)) { S.auth = a; atualizarStatus(); if (a) promoverLocais().then(enviarFila); }
+}
+addEventListener('focus', recarregarAuth);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { recarregarAuth(); enviarFila(); } });
 $('btnDesconectar').addEventListener('click', async () => {
   try { await dbx('auth/token/revoke', null); } catch {}
   S.auth = null; LS.del('auth'); S.remotas = []; atualizarStatus(); mostrarAjustes(); toast('Dropbox desconectado deste celular.');
@@ -712,11 +766,12 @@ function atualizarStatus() {
   const on = conectado();
   $('statusPill').classList.toggle('on', on);
   $('statusPill').lastElementChild.textContent = on ? 'Dropbox' : 'Modo teste';
+  $('avisoTeste').hidden = on;
 }
 async function mostrarAjustes() {
   const on = conectado();
   $('inpAppKey').value = S.appKey; $('inpRaiz').value = S.raiz; $('inpFotografo').value = S.fotografo;
-  $('redirShow').textContent = redirectUri();
+  const er = LS.get('erroLogin', ''); $('dbxErro').textContent = er; $('dbxErro').hidden = on || !er;
   $('btnConectar').hidden = on; $('btnDesconectar').hidden = !on; $('btnEnviar').hidden = !on;
   $('dbxPasta').hidden = !on;
   if (on) {

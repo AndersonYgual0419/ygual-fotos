@@ -1,6 +1,6 @@
 // Service worker: guarda a "casca" do app para abrir rápido e funcionar sem internet.
 // As fotos e o Dropbox nunca passam pelo cache.
-const CACHE = 'ygual-fotos-v2';
+const CACHE = 'ygual-fotos-v3';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', e => {
