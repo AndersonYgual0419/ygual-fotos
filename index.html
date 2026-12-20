@@ -176,12 +176,14 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
     <div class="zone">
       <h2>Dropbox da empresa</h2>
       <p id="dbxStatus" class="small">Não conectado. As fotos ficam guardadas só neste celular (modo teste).</p>
+      <p id="dbxPasta" class="small" hidden></p>
       <label class="f" for="inpAppKey">Chave do app (App key)</label>
       <input type="text" id="inpAppKey" placeholder="Ex.: a1b2c3d4e5f6g7h" autocomplete="off" spellcheck="false">
       <label class="f" for="inpRaiz">Pasta de trabalho no Dropbox</label>
       <input type="text" id="inpRaiz" placeholder="/YGUAL FOTOS">
       <div class="acts" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
         <button class="btn pri" id="btnConectar" type="button">Conectar ao Dropbox</button>
+        <button class="btn" id="btnEnviar" type="button" hidden>Enviar fotos pendentes</button>
         <button class="btn danger" id="btnDesconectar" type="button" hidden>Desconectar</button>
       </div>
       <details style="margin-top:14px">
@@ -307,7 +309,11 @@ const S = {
   thumbs: new Map()
 };
 const conectado = () => !!(S.auth && S.auth.refresh && S.appKey);
-const raiz = () => '/' + S.raiz.split('/').map(clean).filter(Boolean).join('/');
+const raiz = () => {
+  const partes = String(S.raiz || '').split(/[\/\\>›»]+/).map(clean).filter(Boolean);
+  while (partes.length && /^(dropbox|todos os arquivos|all files|meus arquivos|my files)$/i.test(partes[0])) partes.shift();
+  return '/' + (partes.length ? partes : ['YGUAL FOTOS']).join('/');
+};
 
 /* ---------- toast ---------- */
 let toastT;
@@ -591,6 +597,7 @@ async function terminarLogin() {
       S.auth.pathRoot = JSON.stringify({ '.tag': 'root', root: conta.root_info.root_namespace_id });
     LS.set('auth', S.auth);
     toast('Dropbox conectado!');
+    await promoverLocais();
     await sincronizarCatalogo();
     enviarFila();
   } catch (e) { S.auth = null; LS.del('auth'); toast('Não consegui conectar ao Dropbox: ' + e.message); }
@@ -613,13 +620,27 @@ async function dbx(rota, arg, opt = {}) {
   if (S.auth.pathRoot && !opt.semRaiz) headers['Dropbox-API-Path-Root'] = S.auth.pathRoot;
   let body;
   if (content) { headers['Dropbox-API-Arg'] = argHeader(arg); if (opt.blob) { headers['Content-Type'] = 'application/octet-stream'; body = opt.blob; } }
-  else if (arg != null) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(arg); }
+  else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(arg ?? null); }
   const r = await fetch(`https://${content ? 'content' : 'api'}.dropboxapi.com/2/${rota}`, { method: 'POST', headers, body });
   if (!r.ok) { const t = await r.text(); const e = new Error(t.slice(0, 200)); e.status = r.status; throw e; }
   return opt.raw ? r : r.json();
 }
 
-let enviando = false;
+// Fotos tiradas antes de conectar (modo teste) entram na fila de envio
+async function promoverLocais() {
+  for (const f of await DB.all()) if (f.status === 'local' && f.blob) { f.status = 'pendente'; await DB.put(f); }
+}
+let enviando = false, ultimoErro = '';
+function traduzirErro(e) {
+  const t = String(e && e.message || e);
+  if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(t)) return 'sem internet no momento.';
+  if (e.status === 401) return 'a conexão com o Dropbox expirou. Conecte de novo em Ajustes.';
+  if (/insufficient_space/.test(t)) return 'o Dropbox está sem espaço.';
+  if (/missing_scope|required_scope/.test(t)) return 'faltam permissões no app do Dropbox (aba Permissions).';
+  if (/no_write_permission|access_denied/.test(t)) return 'sua conta não tem permissão para gravar nessa pasta.';
+  if (/malformed_path|disallowed_name/.test(t)) return 'o nome da pasta tem caracteres que o Dropbox não aceita.';
+  return t.slice(0, 160);
+}
 async function enviarFila() {
   if (enviando || !conectado() || !navigator.onLine) return;
   enviando = true;
@@ -631,14 +652,15 @@ async function enviarFila() {
         const r = await dbx('files/upload', { path: f.caminho, mode: 'add', autorename: true, client_modified: new Date(f.quando).toISOString().replace(/\.\d+Z$/, 'Z') }, { content: true, blob: f.blob });
         f.caminho = r.path_display; f.status = 'enviada'; f.blob = null; // libera espaço: o original já está no Dropbox
       } catch (e) {
-        f.status = 'erro'; f.erro = e.message;
+        f.status = 'erro'; f.erro = traduzirErro(e); ultimoErro = f.erro;
         if (e.status === 401) break;
       }
       await DB.put(f); desenharSessao();
     }
   } finally { enviando = false; }
   const restam = (await DB.all()).filter(f => f.status === 'pendente' || f.status === 'erro').length;
-  if (restam) toast(`${restam} foto(s) aguardando internet para enviar.`);
+  if (restam) toast(ultimoErro ? `Não enviou: ${ultimoErro}` : `${restam} foto(s) aguardando internet para enviar.`);
+  ultimoErro = '';
 }
 addEventListener('online', enviarFila);
 setInterval(enviarFila, 30000);
@@ -695,7 +717,16 @@ async function mostrarAjustes() {
   const on = conectado();
   $('inpAppKey').value = S.appKey; $('inpRaiz').value = S.raiz; $('inpFotografo').value = S.fotografo;
   $('redirShow').textContent = redirectUri();
-  $('btnConectar').hidden = on; $('btnDesconectar').hidden = !on;
+  $('btnConectar').hidden = on; $('btnDesconectar').hidden = !on; $('btnEnviar').hidden = !on;
+  $('dbxPasta').hidden = !on;
+  if (on) {
+    $('dbxPasta').textContent = `Conferindo a pasta ${raiz()}…`;
+    dbx('files/get_metadata', { path: raiz() })
+      .then(() => $('dbxPasta').textContent = `✓ Pasta ${raiz()} encontrada no Dropbox.`)
+      .catch(e => $('dbxPasta').textContent = e.status === 409
+        ? `A pasta ${raiz()} ainda não existe nessa conta do Dropbox. Ela será criada na primeira foto. Se você já criou a pasta, confira se o caminho acima está igual ao do Dropbox.`
+        : `Não consegui conferir a pasta: ${traduzirErro(e)}`);
+  }
   $('dbxStatus').textContent = on
     ? `Conectado${S.auth.nomeConta ? ' como ' + S.auth.nomeConta : ''}${S.auth.pathRoot ? ' (pastas da equipe)' : ''}. As fotos vão direto para ${raiz()}.`
     : 'Não conectado. As fotos ficam guardadas só neste celular (modo teste).';
@@ -703,6 +734,11 @@ async function mostrarAjustes() {
   const loc = todas.filter(f => f.blob);
   $('localInfo').textContent = `${loc.length} foto(s) guardadas neste celular` + (on ? `, ${todas.filter(f => f.status !== 'enviada').length} ainda não enviadas.` : '.');
 }
+$('btnEnviar').addEventListener('click', async () => {
+  await promoverLocais(); toast('Enviando…'); await enviarFila(); desenharSessao(); mostrarAjustes();
+  const r = (await DB.all()).filter(f => f.status !== 'enviada' && f.status !== 'local').length;
+  if (!r) toast('Tudo enviado para o Dropbox.');
+});
 $('btnLimparLocal').addEventListener('click', async () => {
   const todas = await DB.all(), pend = todas.filter(f => f.status === 'pendente' || f.status === 'erro').length;
   if (pend && conectado()) return toast(`Ainda há ${pend} foto(s) não enviadas. Espere a internet voltar.`);
@@ -795,7 +831,7 @@ async function abrirFoto(f) {
     ['Data', `${brDate(ymd(d))} às ${pad(d.getHours())}:${pad(d.getMinutes())}`],
     ...(f.lat != null ? [['GPS', `${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}`]] : []),
     ...(f.fotografo ? [['Fotógrafo', f.fotografo]] : []),
-    ['Situação', st], ['Pasta', f.caminho]
+    ['Situação', st], ...(f.status === 'erro' && f.erro ? [['Motivo', f.erro]] : []), ['Pasta', f.caminho]
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('viewer').showModal();
   if (f.blob) { vUrl = URL.createObjectURL(f.blob); img.src = vUrl; }
@@ -812,7 +848,7 @@ async function iniciar() {
   atualizarStatus(); desenharDestino(); mostrarAjustes();
   await terminarLogin();
   desenharSessao();
-  if (conectado()) { sincronizarCatalogo(); enviarFila(); }
+  if (conectado()) { await promoverLocais(); desenharSessao(); sincronizarCatalogo(); enviarFila(); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 iniciar();
